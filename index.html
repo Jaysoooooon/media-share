@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Vidéo partagée</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #000;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* Bait screen: fake video player */
+    #bait-screen {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: radial-gradient(circle, #1a1a1a 0%, #000 100%);
+      cursor: pointer;
+      position: relative;
+    }
+    .play-circle {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.9);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      box-shadow: 0 0 25px rgba(255, 255, 255, 0.3);
+    }
+    .play-triangle {
+      width: 0;
+      height: 0;
+      border-top: 16px solid transparent;
+      border-bottom: 16px solid transparent;
+      border-left: 26px solid #000;
+      margin-left: 6px;
+    }
+    .bait-text {
+      margin-top: 18px;
+      font-size: 15px;
+      color: #aaa;
+    }
+    .fake-bar {
+      position: absolute;
+      bottom: 20px;
+      width: 90%;
+      height: 4px;
+      background: #333;
+      border-radius: 2px;
+    }
+    .fake-progress {
+      width: 12%;
+      height: 100%;
+      background: #ff0000;
+    }
+
+    /* Prank screen: fake system freeze / alert */
+    #prank-screen {
+      display: none;
+      width: 100%;
+      height: 100%;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 20px;
+      animation: strobe 0.15s infinite;
+    }
+    @keyframes strobe {
+      0% { background-color: #d00000; color: #fff; }
+      50% { background-color: #000000; color: #ff3b30; }
+      100% { background-color: #d00000; color: #fff; }
+    }
+    h1 {
+      font-size: 28px;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+    p {
+      font-size: 16px;
+      max-width: 320px;
+      margin-bottom: 25px;
+    }
+    #escape-btn {
+      padding: 14px 28px;
+      font-size: 16px;
+      font-weight: bold;
+      background: #fff;
+      color: #000;
+      border: none;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Initial fake player -->
+  <div id="bait-screen">
+    <div class="play-circle">
+      <div class="play-triangle"></div>
+    </div>
+    <div class="bait-text">Appuyez pour lancer la vidéo (0:14)</div>
+    <div class="fake-bar"><div class="fake-progress"></div></div>
+  </div>
+
+  <!-- Triggered prank view -->
+  <div id="prank-screen">
+    <h1>⚠️ ERREUR SYSTÈME</h1>
+    <p id="status-msg">Surcharge mémoire détectée. Touchez pour forcer l'arrêt.</p>
+    <button id="escape-btn">Forcer l'arrêt</button>
+  </div>
+
+  <script>
+    let activated = false;
+    let tapCount = 0;
+    let audioCtx = null;
+
+    // Annoying links opened on subsequent taps
+    const trollLinks = [
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "https://pointerpointer.com/",
+      "https://theuselessweb.com/",
+      "https://longdogechallenge.com/",
+      "https://www.nyan.cat/"
+    ];
+
+    // Generate continuous high-pitched siren via Web Audio API
+    function startAnnoyingAudio() {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+      const oscillator = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+
+      oscillator.type = "sawtooth";
+      oscillator.frequency.setValueAtTime(880, audioCtx.currentTime);
+
+      // Modulate frequency like an alarm
+      setInterval(() => {
+        if (audioCtx && audioCtx.state === "running") {
+          const freq = oscillator.frequency.value === 880 ? 1250 : 880;
+          oscillator.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        }
+      }, 250);
+
+      gainNode.gain.setValueAtTime(1.0, audioCtx.currentTime);
+      oscillator.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      oscillator.start();
+    }
+
+    // Trigger Android vibration loop
+    function startVibration() {
+      if ("vibrate" in navigator) {
+        navigator.vibrate([500, 100, 500, 100, 1000]);
+        setInterval(() => {
+          navigator.vibrate([500, 100, 500, 100, 1000]);
+        }, 2200);
+      }
+    }
+
+    // Request fullscreen mode
+    function enterFullscreen() {
+      const elem = document.documentElement;
+      if (elem.requestFullscreen) {
+        elem.requestFullscreen().catch(() => {});
+      } else if (elem.webkitRequestFullscreen) {
+        elem.webkitRequestFullscreen();
+      }
+    }
+
+    // First tap anywhere triggers the trap
+    document.body.addEventListener("click", () => {
+      if (!activated) {
+        activated = true;
+        document.getElementById("bait-screen").style.display = "none";
+        document.getElementById("prank-screen").style.display = "flex";
+
+        enterFullscreen();
+        startAnnoyingAudio();
+        startVibration();
+        return;
+      }
+
+      // Subsequent taps open new tabs and keep re-triggering fullscreen/vibration
+      enterFullscreen();
+      if ("vibrate" in navigator) navigator.vibrate(800);
+
+      const url = trollLinks[tapCount % trollLinks.length];
+      window.open(url, "_blank");
+      tapCount++;
+
+      document.getElementById("status-msg").textContent =
+        `Échec de l'arrêt (${tapCount}). Nouvelle tentative requise.`;
+    });
+  </script>
+</body>
+</html>
